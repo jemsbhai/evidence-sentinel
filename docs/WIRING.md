@@ -1,9 +1,40 @@
 # Wiring diagram (complete build)
 
-ESP32 Type-C dev board (WROOM-32). Two power rails: **5V** from the
-board's 5V/VIN pin (USB power) and **3V3** from the board's 3.3V pin.
-All grounds are common: tie every GND below to any ESP32 GND pin or a
-breadboard ground rail fed from one.
+Board: **Inland ESP32-WROOM Core Board with USB-C** (Micro Center
+704601), a 30-pin DOIT DevKit V1 layout. The silkscreen labels are the
+"D" numbers below (D34 on the board = GPIO 34 in code). If any label
+on the physical board differs from this map, the silkscreen wins.
+
+## Board map (metal antenna can at the TOP, USB-C at the BOTTOM)
+
+```
+        LEFT row                 RIGHT row
+  EN    (reset, no wire)         D23
+  VP    (no wire)                D22
+  VN    (no wire)                TX0   (no wire)
+  D34   <- soil moisture AO      RX0   (no wire)
+  D35   <- gas AO (divider)      D21   (no wire)
+  D32   -> buzzer +              D19   (no wire)
+  D33   (no wire)                D18   <- HC-SR04 ECHO (divider)
+  D25   -> green LED             D5    -> HC-SR04 TRIG
+  D26   -> yellow LED            TX2   (no wire)
+  D27   -> red LED               RX2   (no wire)
+  D14   (no wire)                D4    <- DHT11 DATA
+  D12   (no wire)                D2    (no wire)
+  D13   -> servo signal          D15   (no wire)
+  GND   -> ground rail           GND   -> ground rail
+  VIN   -> 5V rail (see below)   3V3   -> 3.3V rail
+```
+
+Power: when the board runs off USB-C, the **VIN pin is your 5V
+source** (about 4.7-5V) for the HC-SR04, servo, and gas sensor. The
+**3V3 pin is the 3.3V source** for the DHT11 and the soil module.
+Run one jumper from a GND pin to each breadboard ground rail and tie
+every device ground to a rail. Feed the breadboard's + rail from VIN
+(5V devices) and use loose jumpers from 3V3 for the two 3.3V devices,
+or use the second + rail for 3V3 if your breadboard has split rails.
+
+## Connections
 
 | Device | Pin on device | Connects to |
 |---|---|---|
