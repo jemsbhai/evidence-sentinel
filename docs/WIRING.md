@@ -1,38 +1,49 @@
 # Wiring diagram (complete build)
 
 Board: **Inland ESP32-WROOM Core Board with USB-C** (Micro Center
-704601), a 30-pin DOIT DevKit V1 layout. The silkscreen labels are the
-"D" numbers below (D34 on the board = GPIO 34 in code). If any label
-on the physical board differs from this map, the silkscreen wins.
+704601). It is a **38-pin** board, 19 pins per side, and the pin
+labels are printed on the BACK (verified from the user's photo of the
+actual board, 2026-11-30). The map below is the FRONT (component
+side): flip the board like a page from the back view, keeping the
+USB-C end at the TOP. Code uses GPIO numbers: IO34 on the board is
+GPIO 34. Never wire CLK, CMD, SD0-SD3 (flash pins, GPIO 6-11).
 
-## Board map (metal antenna can at the TOP, USB-C at the BOTTOM)
+## Board map (FRONT side, USB-C at the TOP)
 
 ```
         LEFT row                 RIGHT row
-  EN    (reset, no wire)         D23
-  VP    (no wire)                D22
-  VN    (no wire)                TX0   (no wire)
-  D34   <- soil moisture AO      RX0   (no wire)
-  D35   <- gas AO (divider)      D21   (no wire)
-  D32   -> buzzer +              D19   (no wire)
-  D33   (no wire)                D18   <- HC-SR04 ECHO (divider)
-  D25   -> green LED             D5    -> HC-SR04 TRIG
-  D26   -> yellow LED            TX2   (no wire)
-  D27   -> red LED               RX2   (no wire)
-  D14   (no wire)                D4    <- DHT11 DATA
-  D12   (no wire)                D2    (no wire)
-  D13   -> servo signal          D15   (no wire)
-  GND   -> ground rail           GND   -> ground rail
-  VIN   -> 5V rail (see below)   3V3   -> 3.3V rail
+  CLK   (flash, no wire)         5V    -> 5V rail source
+  SD0   (flash, no wire)         CMD   (flash, no wire)
+  SD1   (flash, no wire)         SD3   (flash, no wire)
+  IO15  (no wire)                SD2   (flash, no wire)
+  IO2   (no wire)                IO13  -> servo signal
+  IO0   (no wire)                GND   -> ground rail
+  IO4   <- DHT11 DATA            IO12  (no wire)
+  IO16  (no wire)                IO14  (no wire)
+  IO17  (no wire)                IO27  -> red LED
+  IO5   -> HC-SR04 TRIG          IO26  -> yellow LED
+  IO18  <- HC-SR04 ECHO (div.)   IO25  -> green LED
+  IO19  (no wire)                IO33  (no wire)
+  GND   -> ground rail           IO32  -> buzzer +
+  IO21  (no wire)                IO35  <- gas AO (divider)
+  RXD0  (no wire)                IO34  <- soil moisture AO
+  TXD0  (no wire)                SVN   (no wire)
+  IO22  (no wire)                SVP   (no wire)
+  IO23  (no wire)                EN    (no wire)
+  GND   -> ground rail           3V3   -> 3.3V rail source
 ```
 
-Power: when the board runs off USB-C, the **VIN pin is your 5V
-source** (about 4.7-5V) for the HC-SR04, servo, and gas sensor. The
-**3V3 pin is the 3.3V source** for the DHT11 and the soil module.
-Run one jumper from a GND pin to each breadboard ground rail and tie
-every device ground to a rail. Feed the breadboard's + rail from VIN
-(5V devices) and use loose jumpers from 3V3 for the two 3.3V devices,
-or use the second + rail for 3V3 if your breadboard has split rails.
+Counting anchors from the USB end, right row: 5V is 1st, IO13 is
+5th, IO27/26/25 are 9th/10th/11th, IO32 is 13th, IO35 is 14th, IO34
+is 15th, 3V3 is last (19th). Left row: IO4 is 7th, IO5 is 10th,
+IO18 is 11th.
+
+Power: the pin labeled **5V** (top of the right row, next to the
+USB end) is the 5V source when the board runs off USB-C: feed the
+HC-SR04, the servo, and the gas sensor from it. The **3V3** pin
+(bottom of the right row) is the 3.3V source for the DHT11 and the
+soil module. Run one jumper from any GND pin to the breadboard
+ground rail and tie every device ground to that rail.
 
 ## Connections
 
