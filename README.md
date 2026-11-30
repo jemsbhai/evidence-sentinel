@@ -27,6 +27,8 @@ sensors measured.
 | HC-SR04 ultrasonic | range evidence |
 | DHT11 or DHT22 | temperature / humidity evidence. Set `DHT_TYPE` in the firmware to match |
 | LEDs: green, yellow, red + 220 ohm resistors | status and verdict display |
+| SG90 servo | pans the ultrasonic turret |
+| Piezo buzzer | audible alarm |
 | Breadboard + jumper wires | |
 
 ### Wiring
@@ -40,8 +42,15 @@ sensors measured.
 | LED green | GPIO 25 |
 | LED yellow | GPIO 26 |
 | LED red | GPIO 27 |
-| Optional servo signal | GPIO 13 (reserved) |
+| Servo signal (orange) | GPIO 13 |
+| Servo power (red) | 5V (VIN), ground (brown) to GND |
+| Buzzer + | GPIO 32 |
 | All grounds | GND |
+
+**Servo power note:** an SG90 can draw enough current to brown out the
+ESP32 on weak USB power. If the board resets when the servo moves, power
+the servo from the learning kit's power supply module instead of the
+ESP32's 5V pin (grounds must stay common).
 
 **Warning:** the HC-SR04 is a 5 V sensor and its ECHO pin outputs 5 V,
 above the ESP32's 3.3 V input limit. Use a voltage divider on ECHO
@@ -91,6 +100,9 @@ environment. Without a key, interactive mode accepts keyword commands:
 - Fail-safe actions (red LED, alarm pattern) are always allowed.
 - Any other action requires fresh evidence (telemetry younger than 2 s).
 - ALL CLEAR (green) requires distance >= 20 cm and temperature <= 35 C.
+- A fresh sweep (under 15 s old) is also evidence: ALL CLEAR is denied
+  if the sweep's closest point was under 20 cm, wherever it was.
+- Servo moves must be within 0..180 degrees and need fresh evidence.
 - No echo from the ultrasonic (distance = -1) is treated as *unknown*,
   never as *clear*: green is denied.
 

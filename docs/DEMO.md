@@ -14,7 +14,9 @@ evidence agrees. Evidence, not authority."
 
 **0:20 - Beat 1, perception.** Type `status`. The sentinel reports
 distance, temperature, humidity. "The agent sees the world only through
-this evidence feed."
+this evidence feed." Then type `sweep`: the turret pans and maps the
+arc, reporting the closest obstacle and its angle. "It does not just
+look where it is pointed. It can go and gather evidence."
 
 **0:40 - Beat 2, the denial (the whole demo).** Hold your hand about
 10 cm in front of the ultrasonic sensor. Type `all clear`. The Governor

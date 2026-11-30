@@ -23,8 +23,9 @@ MIN_CLEAR_DISTANCE_CM = 20.0
 MAX_CLEAR_TEMP_C = 35.0
 MAX_EVIDENCE_AGE_S = 2.0
 
-KNOWN_ACTIONS = {"set_led", "set_pattern", "get_status"}
+KNOWN_ACTIONS = {"set_led", "set_pattern", "get_status", "servo", "sweep"}
 FAIL_SAFE = {("set_led", "red"), ("set_pattern", "alarm")}
+MAX_SCAN_AGE_S = 15.0
 
 
 @dataclass
@@ -59,6 +60,16 @@ class Governor:
             return self._record(action, ev, False,
                                 "evidence stale or missing; refusing to act blind")
 
+        if kind == "servo":
+            angle = action.get("angle")
+            if angle is None or not (0 <= angle <= 180):
+                return self._record(action, ev, False,
+                                    f"servo angle {angle} out of range 0..180")
+            return self._record(action, ev, True, "servo move within limits, evidence fresh")
+
+        if kind == "sweep":
+            return self._record(action, ev, True, "scan is evidence gathering, allowed")
+
         if kind == "set_led" and action.get("color") == "green" and action.get("state", 1):
             dist = ev.get("distance_cm")
             temp = ev.get("temp_c")
@@ -71,6 +82,12 @@ class Governor:
             if temp is not None and temp > MAX_CLEAR_TEMP_C:
                 return self._record(action, ev, False,
                                     f"temperature {temp:.1f} C > {MAX_CLEAR_TEMP_C:.0f} C limit")
+            scan = ev.get("scan") or {}
+            if scan.get("min_distance_cm") is not None and scan.get("_age_s", 999) <= MAX_SCAN_AGE_S:
+                if scan["min_distance_cm"] < MIN_CLEAR_DISTANCE_CM:
+                    return self._record(action, ev, False,
+                                        f"recent sweep found obstacle at {scan['min_distance_cm']:.1f} cm "
+                                        f"near {scan.get('closest_angle')} deg")
             return self._record(action, ev, True,
                                 f"evidence agrees: {dist:.1f} cm clear, {temp} C")
 
@@ -109,6 +126,8 @@ def replay(log_path="decisions.jsonl"):
             desc += f" {a['color']}={a.get('state')}"
         if a.get("name"):
             desc += f" {a['name']}"
+        if a.get("angle") is not None:
+            desc += f" {a['angle']}deg"
         ev = e.get("evidence") or {}
         print(f"{e['ts']}  {mark}  {desc:<22}  "
               f"dist={ev.get('distance_cm')}cm temp={ev.get('temp_c')}C  -- {e['reason']}")

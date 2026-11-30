@@ -53,7 +53,7 @@ def main():
 
     use_llm = agent.llm_available()
     print("mode:", "LLM agent" if use_llm else "keyword commands (no API key set)")
-    print("Type commands ('status', 'all clear', 'alarm', 'red on', 'stop'), or 'quit'.")
+    print("Type commands ('status', 'sweep', 'all clear', 'alarm', 'look left', 'stop'), or 'quit'.")
     history = []
     while True:
         try:

@@ -29,12 +29,16 @@ def autodetect_port():
 
 
 class SerialLink:
+    is_sim = False
+
     def __init__(self, port, baud=115200):
         import serial  # pyserial, imported lazily so sim mode needs nothing
         self._ser = serial.Serial(port, baud, timeout=0.2)
         self._lock = threading.Lock()
         self._latest = None
         self._latest_at = 0.0
+        self._scan = []
+        self._scan_at = 0.0
         self._closed = False
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
@@ -60,6 +64,25 @@ class SerialLink:
                     with self._lock:
                         self._latest = obj
                         self._latest_at = time.time()
+                elif obj.get("type") == "scan":
+                    with self._lock:
+                        if obj.get("angle") == 15:
+                            self._scan = []
+                        self._scan.append({"angle": obj.get("angle"),
+                                           "distance_cm": obj.get("distance_cm")})
+                        self._scan_at = time.time()
+
+    def latest_scan(self):
+        with self._lock:
+            if not self._scan:
+                return None
+            valid = [p for p in self._scan if p["distance_cm"] is not None and p["distance_cm"] >= 0]
+            return {
+                "points": list(self._scan),
+                "min_distance_cm": min((p["distance_cm"] for p in valid), default=None),
+                "closest_angle": min(valid, key=lambda p: p["distance_cm"])["angle"] if valid else None,
+                "_age_s": time.time() - self._scan_at,
+            }
 
     def latest(self):
         with self._lock:
@@ -85,10 +108,14 @@ class SimLink:
     at ~14 s while the room slowly warms, so scripted demos see the DENY
     path first and the ALLOW path after the obstacle clears."""
 
+    is_sim = True
+
     def __init__(self):
         self._t0 = time.time()
         self._leds = {"green": 0, "yellow": 0, "red": 0}
         self._pattern = "off"
+        self._scan = None
+        self._scan_at = 0.0
 
     def latest(self):
         t = time.time() - self._t0
@@ -112,6 +139,28 @@ class SimLink:
             self._leds[obj.get("color", "red")] = obj.get("state", 0)
         elif obj.get("cmd") == "pattern":
             self._pattern = obj.get("name", "off")
+        elif obj.get("cmd") == "sweep":
+            t = time.time() - self._t0
+            points = []
+            for a in range(15, 166, 15):
+                if t < 14:  # obstacle sits near the center of the arc
+                    d = 12.0 + abs(a - 90) * 0.9
+                else:
+                    d = 85.0 + abs(a - 90) * 0.2
+                points.append({"angle": a, "distance_cm": round(d, 1)})
+            self._scan = points
+            self._scan_at = time.time()
+
+    def latest_scan(self):
+        if not self._scan:
+            return None
+        valid = [p for p in self._scan if p["distance_cm"] >= 0]
+        return {
+            "points": list(self._scan),
+            "min_distance_cm": min(p["distance_cm"] for p in valid),
+            "closest_angle": min(valid, key=lambda p: p["distance_cm"])["angle"],
+            "_age_s": time.time() - self._scan_at,
+        }
 
     def close(self):
         pass

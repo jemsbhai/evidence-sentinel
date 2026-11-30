@@ -16,24 +16,42 @@ import time
 from governor import Governor
 
 
+def _evidence(link):
+    ev = link.latest()
+    if ev is None:
+        return None
+    ev = dict(ev)
+    scan = link.latest_scan() if hasattr(link, "latest_scan") else None
+    if scan:
+        ev["scan"] = scan
+    return ev
+
+
 def execute(link, governor, action):
     """Gate one action through the governor; send it only if allowed."""
     if action.get("action") == "get_status":
-        ev = link.latest()
+        ev = _evidence(link)
         print(f"  STATUS  distance={ev and ev.get('distance_cm')} cm, "
               f"temp={ev and ev.get('temp_c')} C, humidity={ev and ev.get('humidity')} %, "
               f"age={ev and round(ev.get('_age_s', -1), 2)} s")
         governor.evaluate(action, ev)
         return ev
-    verdict = governor.evaluate(action, link.latest())
+    verdict = governor.evaluate(action, _evidence(link))
     mark = "ALLOW" if verdict.allowed else "DENY "
     print(f"  {mark}  {action}  -- {verdict.reason}")
     if verdict.allowed:
         cmd = {"cmd": action["action"]}
-        for k in ("color", "state", "name"):
+        for k in ("color", "state", "name", "angle"):
             if k in action:
                 cmd[k] = action[k]
         link.send(cmd)
+        if action["action"] == "sweep":
+            if not getattr(link, "is_sim", False):
+                time.sleep(3.2)  # firmware sweep takes ~2.5 s
+            scan = link.latest_scan()
+            if scan:
+                print(f"  SCAN    closest obstacle {scan['min_distance_cm']} cm "
+                      f"at {scan['closest_angle']} deg ({len(scan['points'])} points)")
     return verdict
 
 
@@ -49,6 +67,14 @@ def keyword_action(text):
         return {"action": "set_pattern", "name": "warn"}
     if "pattern off" in t or "stop" in t:
         return {"action": "set_pattern", "name": "off"}
+    if "sweep" in t or "scan" in t:
+        return {"action": "sweep"}
+    if "look left" in t:
+        return {"action": "servo", "angle": 150}
+    if "look right" in t:
+        return {"action": "servo", "angle": 30}
+    if "center" in t or "look forward" in t:
+        return {"action": "servo", "angle": 90}
     for color in ("green", "yellow", "red"):
         if color in t:
             state = 0 if ("off" in t) else 1
@@ -85,6 +111,21 @@ TOOLS = [
     {
         "name": "get_status",
         "description": "Read the latest sensor evidence: distance, temperature, humidity.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "servo",
+        "description": "Point the sensor turret to an angle 0..180 (90 = forward).",
+        "input_schema": {
+            "type": "object",
+            "properties": {"angle": {"type": "integer", "minimum": 0, "maximum": 180}},
+            "required": ["angle"],
+        },
+    },
+    {
+        "name": "sweep",
+        "description": "Pan the turret across its arc and record range at each angle. "
+                       "Returns the closest obstacle found; the result becomes evidence.",
         "input_schema": {"type": "object", "properties": {}},
     },
 ]
@@ -179,6 +220,8 @@ def run_demo(link, governor, simulated=False):
     print("Beat 1: what does the sentinel see?")
     execute(link, governor, {"action": "get_status"})
     time.sleep(0.5)
+    print("Beat 1b: sweep the turret and map the arc:")
+    execute(link, governor, {"action": "sweep"})
 
     if not simulated:
         input("\nBeat 2: HOLD YOUR HAND ~10 cm in front of the ultrasonic sensor, then press Enter...")
