@@ -74,6 +74,7 @@ def describe(snap):
         return "weather feed unreachable; deciding on local evidence alone"
     alerts = (", ".join(snap["alerts"]) if snap["alerts"]
               else "no active alerts")
-    return (f"NWS at this point: {alerts}; regional now: {snap['temp_c']} C, "
-            f"humidity {snap['humidity']} %, feels like {snap['apparent_c']} C, "
+    f = lambda c: None if c is None else round(c * 9.0 / 5.0 + 32.0)
+    return (f"NWS at this point: {alerts}; regional now: {f(snap['temp_c'])} F, "
+            f"humidity {snap['humidity']} %, feels like {f(snap['apparent_c'])} F, "
             f"precip {snap['precip_mm']} mm (Open-Meteo)")

@@ -37,13 +37,13 @@ def execute(link, governor, action):
     """Gate one action through the governor; send it only if allowed."""
     if action.get("action") == "get_status":
         ev = _evidence(link)
-        from governor import heat_index_c, water_depth_cm
+        from governor import heat_index_c, water_depth_cm, to_f
         depth = water_depth_cm(ev and ev.get("distance_cm"))
         hi = heat_index_c(ev and ev.get("temp_c"), ev and ev.get("humidity"))
         print(f"  STATUS  range={ev and ev.get('distance_cm')} cm, "
               f"water depth={depth and round(depth)} cm, "
-              f"temp={ev and ev.get('temp_c')} C, humidity={ev and ev.get('humidity')} %, "
-              f"heat index={hi and round(hi)} C, "
+              f"temp={ev and round(to_f(ev.get('temp_c')))} F, humidity={ev and ev.get('humidity')} %, "
+              f"heat index={hi and round(to_f(hi))} F, "
               f"soil raw={ev and ev.get('soil_raw')}, gas raw={ev and ev.get('gas_raw')}, "
               f"age={ev and round(ev.get('_age_s', -1), 2)} s")
         print(f"  WEATHER {describe_weather(ev and ev.get('weather'))}")

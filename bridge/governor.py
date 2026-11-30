@@ -41,6 +41,12 @@ SOIL_WET_RAW = 1600        # soil probe AO below this = ground saturated
                            # (these probes read LOW when wet)
 
 
+def to_f(c):
+    """Celsius to Fahrenheit, for resident-facing display. All internal
+    thresholds and telemetry stay in C; only printed values convert."""
+    return None if c is None else c * 9.0 / 5.0 + 32.0
+
+
 def heat_index_c(temp_c, humidity):
     """Rothfusz heat index, returned in C. Falls back to temp_c when
     humidity is missing."""
@@ -141,11 +147,11 @@ class Governor:
             hi = heat_index_c(temp, hum)
             if hi is not None and hi > MAX_HEAT_INDEX_C:
                 return self._record(action, ev, False,
-                                    f"heat index {hi:.0f} C > {MAX_HEAT_INDEX_C:.0f} C danger limit "
-                                    f"(air {temp} C, humidity {hum}%)")
+                                    f"heat index {to_f(hi):.0f} F > {to_f(MAX_HEAT_INDEX_C):.0f} F danger limit "
+                                    f"(air {to_f(temp):.0f} F, humidity {hum}%)")
             if temp is not None and temp > MAX_CLEAR_TEMP_C and hum is None:
                 return self._record(action, ev, False,
-                                    f"temperature {temp:.1f} C > {MAX_CLEAR_TEMP_C:.0f} C limit")
+                                    f"temperature {to_f(temp):.0f} F > {to_f(MAX_CLEAR_TEMP_C):.0f} F limit")
             wx = ev.get("weather") or {}
             if wx.get("blocking"):
                 return self._record(action, ev, False,
@@ -157,7 +163,7 @@ class Governor:
                                         f"recent sweep found obstacle at {scan['min_distance_cm']:.1f} cm "
                                         f"near {scan.get('closest_angle')} deg")
             agree = (f"evidence agrees: water {depth:.0f} cm deep, "
-                     f"heat index {hi:.0f} C, range {dist:.1f} cm")
+                     f"heat index {to_f(hi):.0f} F, range {dist:.1f} cm")
             if wx:
                 agree += "; NWS: no active flood/heat alerts at this point"
             return self._record(action, ev, True, agree)
