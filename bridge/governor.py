@@ -5,15 +5,21 @@ and a fixed policy BEFORE anything reaches the device. Every evaluation,
 allow or deny, is appended to a JSONL decision log with the evidence
 snapshot that decided it, so any run can be replayed and audited.
 
-Policy (v1):
+Policy (v2, storm mode for the IEEE YP Miami x Mel challenge):
   - Unknown actions are denied.
   - Fail-safe actions (red LED, alarm pattern) are always allowed:
     moving toward the safe state never needs permission.
   - Any other action needs fresh evidence (telemetry younger than 2 s).
-  - Claiming ALL CLEAR (green LED) requires evidence that agrees:
-    nearest obstacle at least 20 cm away and temperature at most 35 C.
-  - A range reading of -1 (no echo) is not evidence of a clear path:
-    green is denied while range is unknown.
+  - Claiming ALL CLEAR (green LED = "this street / home is safe") requires
+    evidence that agrees on every channel:
+      * the ultrasonic is mounted SENSOR_MOUNT_CM above the street and
+        reads down (or at a gauge board): water depth = mount - distance
+        must be at most MAX_WATER_CM. A shrinking distance IS rising
+        water. A reading of -1 (no echo) is unknown, never "dry".
+      * the heat index (temperature + humidity, Rothfusz) must be at
+        most MAX_HEAT_INDEX_C. Post-storm homes without power kill by
+        heat in South Florida; "safe to return" must clear this bar.
+      * a fresh sweep must not have found anything closer than 20 cm.
 """
 import json
 import time
@@ -22,6 +28,32 @@ from dataclasses import dataclass, field
 MIN_CLEAR_DISTANCE_CM = 20.0
 MAX_CLEAR_TEMP_C = 35.0
 MAX_EVIDENCE_AGE_S = 2.0
+
+# Storm / flood mode
+SENSOR_MOUNT_CM = 100.0    # ultrasonic height above the street surface
+MAX_WATER_CM = 20.0        # deepest water still called passable
+MAX_HEAT_INDEX_C = 41.0    # NWS "danger" band starts near 40.6 C / 105 F
+
+
+def heat_index_c(temp_c, humidity):
+    """Rothfusz heat index, returned in C. Falls back to temp_c when
+    humidity is missing."""
+    if temp_c is None or humidity is None:
+        return temp_c
+    t = temp_c * 9.0 / 5.0 + 32.0
+    r = humidity
+    hi = (-42.379 + 2.04901523 * t + 10.14333127 * r
+          - 0.22475541 * t * r - 0.00683783 * t * t - 0.05481717 * r * r
+          + 0.00122874 * t * t * r + 0.00085282 * t * r * r
+          - 0.00000199 * t * t * r * r)
+    return (hi - 32.0) * 5.0 / 9.0
+
+
+def water_depth_cm(distance_cm):
+    """Water depth implied by a downward/gauge range reading."""
+    if distance_cm is None or distance_cm < 0:
+        return None
+    return max(0.0, SENSOR_MOUNT_CM - distance_cm)
 
 KNOWN_ACTIONS = {"set_led", "set_pattern", "get_status", "servo", "sweep"}
 FAIL_SAFE = {("set_led", "red"), ("set_pattern", "alarm")}
@@ -73,13 +105,24 @@ class Governor:
         if kind == "set_led" and action.get("color") == "green" and action.get("state", 1):
             dist = ev.get("distance_cm")
             temp = ev.get("temp_c")
+            hum = ev.get("humidity")
             if dist is None or dist < 0:
                 return self._record(action, ev, False,
                                     "range unknown (no echo); cannot certify all-clear")
+            depth = water_depth_cm(dist)
+            if depth is not None and depth > MAX_WATER_CM:
+                return self._record(action, ev, False,
+                                    f"water {depth:.0f} cm deep over the street "
+                                    f"(> {MAX_WATER_CM:.0f} cm passable limit)")
             if dist < MIN_CLEAR_DISTANCE_CM:
                 return self._record(action, ev, False,
                                     f"obstacle at {dist:.1f} cm < {MIN_CLEAR_DISTANCE_CM:.0f} cm minimum")
-            if temp is not None and temp > MAX_CLEAR_TEMP_C:
+            hi = heat_index_c(temp, hum)
+            if hi is not None and hi > MAX_HEAT_INDEX_C:
+                return self._record(action, ev, False,
+                                    f"heat index {hi:.0f} C > {MAX_HEAT_INDEX_C:.0f} C danger limit "
+                                    f"(air {temp} C, humidity {hum}%)")
+            if temp is not None and temp > MAX_CLEAR_TEMP_C and hum is None:
                 return self._record(action, ev, False,
                                     f"temperature {temp:.1f} C > {MAX_CLEAR_TEMP_C:.0f} C limit")
             scan = ev.get("scan") or {}
@@ -89,7 +132,8 @@ class Governor:
                                         f"recent sweep found obstacle at {scan['min_distance_cm']:.1f} cm "
                                         f"near {scan.get('closest_angle')} deg")
             return self._record(action, ev, True,
-                                f"evidence agrees: {dist:.1f} cm clear, {temp} C")
+                                f"evidence agrees: water {depth:.0f} cm deep, "
+                                f"heat index {hi:.0f} C, range {dist:.1f} cm")
 
         return self._record(action, ev, True, "within policy")
 

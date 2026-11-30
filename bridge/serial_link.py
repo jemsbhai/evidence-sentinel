@@ -104,9 +104,10 @@ class SerialLink:
 
 
 class SimLink:
-    """Software twin. Scenario: an obstacle starts close (10 cm) and clears
-    at ~14 s while the room slowly warms, so scripted demos see the DENY
-    path first and the ALLOW path after the obstacle clears."""
+    """Software twin, storm scenario: the street starts dry (range 85 cm
+    from a sensor mounted 100 cm up, so ~15 cm standing water at most),
+    floodwater rises from ~10 s to ~32 s (range falls to ~45 cm = ~55 cm
+    of water), then recedes. Temperature and humidity climb gently."""
 
     is_sim = True
 
@@ -119,16 +120,15 @@ class SimLink:
 
     def latest(self):
         t = time.time() - self._t0
-        # Obstacle: near (10 cm) until ~14 s, far afterwards.
-        if t < 14:
-            distance = 10.0 + 1.5 * math.sin(t * 2.0)
+        if 10 <= t < 32:
+            distance = 45.0 + 2.0 * math.sin(t * 1.5)   # flooded
         else:
-            distance = 85.0 + 5.0 * math.sin(t * 0.7)
+            distance = 85.0 + 3.0 * math.sin(t * 0.7)   # passable
         return {
             "type": "telemetry",
             "distance_cm": round(distance, 1),
-            "temp_c": round(24.0 + min(t / 30.0, 3.0), 1),
-            "humidity": 41.0,
+            "temp_c": round(29.0 + min(t / 60.0, 2.0), 1),
+            "humidity": round(68.0 + min(t / 30.0, 10.0), 1),
             "dht_ok": 1,
             "seq": int(t * 2),
             "_age_s": 0.05,
@@ -143,8 +143,8 @@ class SimLink:
             t = time.time() - self._t0
             points = []
             for a in range(15, 166, 15):
-                if t < 14:  # obstacle sits near the center of the arc
-                    d = 12.0 + abs(a - 90) * 0.9
+                if 10 <= t < 32:  # floodwater across the arc
+                    d = 45.0 + abs(a - 90) * 0.35
                 else:
                     d = 85.0 + abs(a - 90) * 0.2
                 points.append({"angle": a, "distance_cm": round(d, 1)})

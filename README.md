@@ -14,6 +14,18 @@ of the judged work product.
 
 ## The demo in one paragraph
 
+Challenge framing (IEEE YP Miami x Mel, Nov 30, 2026: "Help South
+Florida find answers and act faster"): the sentinel is a storm-season
+street gauge. The ultrasonic watches water depth over a street, the DHT
+watches the heat index that makes powerless homes lethal, and a
+resident-facing agent answers "is my street flooded?" and "is it safe
+to go home?" in English, Spanish, or Haitian Creole. It cannot answer
+"safe" on its own say-so: the Governor denies the all-clear while the
+gauge reads more than 20 cm of water or the heat index sits in the
+danger band. The full judging script is docs/DEMO.md. The generic
+governed-execution story below is the same system with the storm
+thresholds read as obstacle rules.
+
 The sentinel reports distance (ultrasonic), temperature, and humidity. Ask
 the agent for ALL CLEAR while a hand is 10 cm from the sensor and the
 Governor denies it: the evidence says the path is blocked. The alarm, the

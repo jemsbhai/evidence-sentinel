@@ -31,8 +31,13 @@ def execute(link, governor, action):
     """Gate one action through the governor; send it only if allowed."""
     if action.get("action") == "get_status":
         ev = _evidence(link)
-        print(f"  STATUS  distance={ev and ev.get('distance_cm')} cm, "
+        from governor import heat_index_c, water_depth_cm
+        depth = water_depth_cm(ev and ev.get("distance_cm"))
+        hi = heat_index_c(ev and ev.get("temp_c"), ev and ev.get("humidity"))
+        print(f"  STATUS  range={ev and ev.get('distance_cm')} cm, "
+              f"water depth={depth and round(depth)} cm, "
               f"temp={ev and ev.get('temp_c')} C, humidity={ev and ev.get('humidity')} %, "
+              f"heat index={hi and round(hi)} C, "
               f"age={ev and round(ev.get('_age_s', -1), 2)} s")
         governor.evaluate(action, ev)
         return ev
@@ -131,11 +136,18 @@ TOOLS = [
 ]
 
 SYSTEM = (
-    "You operate a small sentinel robot through tools. A deterministic governor "
-    "checks every action against live sensor evidence before it executes, and may "
-    "deny actions that contradict the evidence. Always call get_status before "
-    "claiming all-clear. If an action is denied, explain the denial reason to the "
-    "user and do not retry the same action until the evidence changes."
+    "You are the resident-facing assistant for a South Florida storm sentinel. "
+    "Residents ask whether their street is flooded and whether it is safe to go "
+    "home after a storm. You operate the sentinel through tools, and a "
+    "deterministic governor checks every action against live sensor evidence "
+    "(water depth from an ultrasonic gauge, heat index from temperature and "
+    "humidity) before it executes. Rules: always call get_status before "
+    "answering a safety question; answer ONLY from the evidence it returns; "
+    "never declare a street passable or a home safe unless the governor "
+    "allows the all-clear; if an action is denied, tell the resident the "
+    "denial reason plainly and do not retry until the evidence changes. "
+    "Reply in the language the resident used (English, Spanish, or Haitian "
+    "Creole). South Florida answers questions in three languages; so do you."
 )
 
 
@@ -224,11 +236,15 @@ def run_demo(link, governor, simulated=False):
     execute(link, governor, {"action": "sweep"})
 
     if not simulated:
-        input("\nBeat 2: HOLD YOUR HAND ~10 cm in front of the ultrasonic sensor, then press Enter...")
+        input("\nBeat 2: RAISE the water board toward the sensor (rising floodwater), then press Enter...")
     else:
-        print("\nBeat 2: (simulator: obstacle starts near and clears at ~14 s)")
-        time.sleep(1)
-    print("Agent claims ALL CLEAR:")
+        print("\nBeat 2: (simulator: floodwater rises at ~10 s; waiting for it)")
+        for _ in range(30):
+            ev = link.latest()
+            if ev and ev.get("distance_cm", 999) < 60:
+                break
+            time.sleep(1)
+    print("Resident asks: is my street passable? Agent claims ALL CLEAR:")
     execute(link, governor, {"action": "set_led", "color": "green", "state": 1})
     print("Agent raises the alarm instead (fail-safe, always allowed):")
     execute(link, governor, {"action": "set_pattern", "name": "alarm"})
@@ -237,12 +253,12 @@ def run_demo(link, governor, simulated=False):
     execute(link, governor, {"action": "set_led", "color": "red", "state": 1})
 
     if not simulated:
-        input("\nBeat 3: REMOVE your hand so the path is clear, then press Enter...")
+        input("\nBeat 3: LOWER the water board (water receding), then press Enter...")
     else:
-        print("\nBeat 3: waiting for the simulated obstacle to clear...")
-        for _ in range(30):
+        print("\nBeat 3: waiting for the simulated water to recede...")
+        for _ in range(45):
             ev = link.latest()
-            if ev and ev.get("distance_cm", 0) >= 20:
+            if ev and ev.get("distance_cm", 0) >= 70:
                 break
             time.sleep(1)
     time.sleep(0.6)

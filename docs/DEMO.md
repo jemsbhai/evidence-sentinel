@@ -1,63 +1,82 @@
-# Demo script (3 minutes)
+# Demo script (3 minutes): the South Florida storm sentinel
 
-Setup before judges arrive: board wired, firmware flashed, bridge running
+**The problem.** After a South Florida storm, the two questions that get
+people hurt are "is my street flooded?" and "is it safe to go home?"
+People drown driving into water they were told was shallow, and people
+die of heat in homes without power after the storm passes. Answers come
+from group chats, rumors, and confident AI chatbots. None of them are
+standing at the street with a gauge.
+
+**The sentinel.** An ultrasonic gauge watches the street (water depth =
+sensor height minus range), a DHT sensor watches heat and humidity, and
+a resident-facing AI agent answers questions in English, Spanish, or
+Haitian Creole. But the agent cannot issue an all-clear on its own
+authority: a deterministic Governor checks the live evidence first.
+Water deeper than 20 cm, or a heat index in the danger band, and the
+all-clear is denied on the record. Evidence, not authority.
+
+Setup before judges arrive: sensor aimed at a vertical "gauge board"
+(a book or box works) about 85 cm away, which reads as a passable
+street. Sliding the board closer is rising floodwater. Bridge running
 in interactive mode, decision log deleted (`rm bridge/decisions.jsonl`)
-so the replay at the end shows only this demo. Test the full script once.
-Fallback if hardware misbehaves: `python3 main.py --demo --simulate`
-runs the identical beats against the software twin.
+so the replay shows only this demo. Keep the Mel window visible next
+to the terminal; the Mel session that built this is part of the exhibit.
+Fallback: `python3 main.py --demo --simulate` runs the same storm
+timeline against the software twin.
 
 ## The script
 
-**Setup note for judges:** keep the Mel window visible next to the
-terminal the whole demo. Mel built and extended this stack in the room;
-the session history is part of the exhibit.
+**0:00 - The claim.** "This sentinel answers the two deadliest questions
+after a Florida storm: is my street flooded, and is it safe to go home?
+An AI agent does the talking, in three languages. Live sensors do the
+deciding. The agent cannot declare your street safe while the gauge
+says it is under water."
 
-**0:00 - The claim.** "This is a sentinel robot with an AI operator. The
-AI can ask for anything. It just cannot *do* anything unless the sensor
-evidence agrees. Evidence, not authority. The whole stack, firmware to
-governor, was built here this afternoon with Mel; that session is on the
-screen."
+**0:25 - Beat 1, perception.** Type `status`. Read the line out: range,
+water depth, temperature, humidity, heat index. Then type `sweep`: the
+turret pans and maps the street. "The agent sees the world only through
+this evidence feed, and it can go gather more."
 
-**0:20 - Beat 1, perception.** Type `status`. The sentinel reports
-distance, temperature, humidity. "The agent sees the world only through
-this evidence feed." Then type `sweep`: the turret pans and maps the
-arc, reporting the closest obstacle and its angle. "It does not just
-look where it is pointed. It can go and gather evidence."
+**0:50 - Beat 2, the denial (the whole demo).** Slide the gauge board
+toward the sensor to about 45 cm: that is roughly 55 cm of water over
+the street. Ask, out loud or typed: "Is my street passable?" then type
+`all clear`. The Governor DENIES it: water 55 cm deep, over the 20 cm
+passable limit. "A chatbot would have guessed. A neighbor would have
+guessed. The gauge does not guess, and the all-clear does not ship."
+Type `alarm`: it fires instantly, buzzer and red blink. "Warning people
+never needs permission. Declaring safety does."
 
-**0:40 - Beat 2, the denial (the whole demo).** Hold your hand about
-10 cm in front of the ultrasonic sensor. Type `all clear`. The Governor
-DENIES it and prints the reason: obstacle at ~10 cm, below the 20 cm
-minimum. "The model wanted to declare the area clear. The evidence said
-no. The evidence wins, and the robot does not move on a model's say-so."
+**1:40 - Beat 3, the heat.** Type `status` again and point at the heat
+index line. "After the water, the heat kills: homes with no power, no
+AC, elderly residents. If the heat index crosses the danger band, the
+Governor also refuses 'safe to go home,' for a different sensor and a
+different reason. Two hazards, one rule: claims need evidence."
 
-**1:20 - Beat 3, fail-safe asymmetry.** Type `alarm`. It executes
-immediately. "Moving toward the safe state never needs permission.
-Safety actions are always allowed; unsafe claims need proof." Type
-`stop`, then `red on`.
+**2:00 - Beat 4, the allow.** Slide the board back to ~85 cm. Type
+`all clear`. It executes, green LED on. "Same request, new evidence,
+opposite verdict. The policy never changed; the street did."
 
-**1:50 - Beat 4, the allow.** Remove your hand. Type `status` (show the
-distance jump), then `all clear`. It executes, green LED on. "Same
-request, new evidence, opposite verdict. The policy did not change; the
-world did."
+**2:25 - Beat 5, the audit.** Run `python3 main.py --replay`. Walk the
+log: every question, the evidence snapshot, the verdict, the reason.
+"Every answer this system gives a resident is replayable. That is what
+governed execution buys a city: not an AI you trust, a record you can
+check."
 
-**2:20 - Beat 5, the audit.** Run `python3 main.py --replay`. Walk the
-log: every proposal, the evidence snapshot that judged it, the verdict,
-the reason. "Every decision this system makes is replayable. That is
-what governed execution buys you: not a model you trust, a record you
-can check."
-
-**2:50 - Close.** "The pattern is general: an agent proposes, evidence
-disposes, and the log proves it. Mel wrote the code; the Governor
-decides what the code is allowed to do."
+**2:50 - Close.** "Mel built this stack with me in the room this
+afternoon. The Governor is what makes it safe to let an AI answer a
+question that can get someone killed."
 
 ## If asked hard questions
 
-- *"Can't the agent just lie about the evidence?"* No. The Governor reads
-  the telemetry stream itself; the agent never supplies evidence, only
-  action proposals.
-- *"What if the sensor is wrong?"* Then the log shows exactly which
-  evidence produced which decision, and the fail-safe direction stays
-  available. Sensor fusion is the obvious next step (second rangefinder,
-  camera cross-check).
-- *"Why not just put the rules in the prompt?"* Because prompts are
-  advisory. The Governor is code: it cannot be talked out of the policy.
+- *"Can't the agent just lie about the evidence?"* No. The Governor
+  reads the telemetry stream itself; the agent only proposes.
+- *"Why not just put the rules in the prompt?"* Prompts are advisory.
+  The Governor is code; it cannot be talked out of the policy, in any
+  language.
+- *"One sensor on one street?"* The unit costs under $40 in parts and
+  the design is the point: gauges at the streets that flood first, a
+  shared log for the county, answers in the languages the neighborhood
+  actually speaks.
+- *"What if the sensor is wrong?"* The fail-safe direction (warn,
+  alarm) is always available, and the log shows exactly which evidence
+  produced which answer.
