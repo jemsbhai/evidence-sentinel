@@ -48,3 +48,27 @@ implementation exists on the `storm-mode` branch; if time runs short,
 
 Firmware, the Governor's gate position (agent proposes, governor
 decides), the decision log format (additive only), fail-safe rules.
+
+## Addendum (15:49): soil moisture + gas sensor channels
+
+Full wiring for everything is in docs/WIRING.md. Add:
+
+5. **Firmware**: read two analog channels (8-sample average) and add
+   `soil_raw` and `gas_raw` to every telemetry line. Soil AO on
+   GPIO 34 (module powered at 3V3), gas AO on GPIO 35 via a 1k/2k
+   divider (module powered at 5V).
+
+6. **Governor**: two more ALL CLEAR vetoes.
+   - Gas: track the clean-air rolling minimum of gas_raw; deny when
+     the current reading exceeds it by 800 counts (generator exhaust /
+     CO proxy). MQ sensors drift, so the rule is relative, never
+     absolute.
+   - Soil: deny when soil_raw < 1600 (saturated; these probes read LOW
+     when wet) AND water depth is already over half the passable limit:
+     saturated ground plus rising water floods fast.
+   Status output prints soil_raw and gas_raw alongside the rest.
+
+The story is now a triad for "is it safe to go home?": water over the
+street (ultrasonic), heat in a powerless home (DHT11 heat index), and
+air (gas/CO from generators, the third post-storm killer in Florida).
+Soil saturation is the early-warning channel.
