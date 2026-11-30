@@ -89,3 +89,10 @@ Soil saturation is the early-warning channel.
 8. **No servo**: the venue servo broke. Remove the sweep beat from
    the demo script; keep the sweep/servo code paths (harmless,
    unconnected pin), but nothing in the demo may depend on them.
+
+## Addendum 3 (16:34): Fahrenheit display
+
+9. **Units**: all resident-facing output (status line, WEATHER line,
+   Governor reasons, demo narration) shows temperatures in Fahrenheit.
+   Internal thresholds, telemetry fields, and the log stay in Celsius;
+   convert only at print time.
