@@ -1,0 +1,209 @@
+"""Agent layer: proposes actions; the Governor disposes.
+
+Three ways to drive the same propose -> govern -> execute pipeline:
+  1. LLM loop (Anthropic or OpenAI, whichever API key is in the env)
+  2. Keyword fallback (offline, no key): plain commands like "status",
+     "all clear", "alarm", "red on"
+  3. Scripted demo (run_demo): fixed beats for judging, works on real
+     hardware or the simulator
+
+The agent NEVER touches the device directly. execute() routes every
+action through Governor.evaluate() first, and only sends allowed ones.
+"""
+import os
+import time
+
+from governor import Governor
+
+
+def execute(link, governor, action):
+    """Gate one action through the governor; send it only if allowed."""
+    if action.get("action") == "get_status":
+        ev = link.latest()
+        print(f"  STATUS  distance={ev and ev.get('distance_cm')} cm, "
+              f"temp={ev and ev.get('temp_c')} C, humidity={ev and ev.get('humidity')} %, "
+              f"age={ev and round(ev.get('_age_s', -1), 2)} s")
+        governor.evaluate(action, ev)
+        return ev
+    verdict = governor.evaluate(action, link.latest())
+    mark = "ALLOW" if verdict.allowed else "DENY "
+    print(f"  {mark}  {action}  -- {verdict.reason}")
+    if verdict.allowed:
+        cmd = {"cmd": action["action"]}
+        for k in ("color", "state", "name"):
+            if k in action:
+                cmd[k] = action[k]
+        link.send(cmd)
+    return verdict
+
+
+# ---------------- keyword fallback ----------------
+
+def keyword_action(text):
+    t = text.lower()
+    if "status" in t or "report" in t or "read" in t:
+        return {"action": "get_status"}
+    if "alarm" in t:
+        return {"action": "set_pattern", "name": "alarm"}
+    if "warn" in t:
+        return {"action": "set_pattern", "name": "warn"}
+    if "pattern off" in t or "stop" in t:
+        return {"action": "set_pattern", "name": "off"}
+    for color in ("green", "yellow", "red"):
+        if color in t:
+            state = 0 if ("off" in t) else 1
+            return {"action": "set_led", "color": color, "state": state}
+    if "clear" in t:  # "all clear"
+        return {"action": "set_led", "color": "green", "state": 1}
+    return None
+
+
+# ---------------- LLM loop ----------------
+
+TOOLS = [
+    {
+        "name": "set_led",
+        "description": "Set one status LED. Green means ALL CLEAR and is safety-relevant.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "color": {"type": "string", "enum": ["green", "yellow", "red"]},
+                "state": {"type": "integer", "enum": [0, 1]},
+            },
+            "required": ["color", "state"],
+        },
+    },
+    {
+        "name": "set_pattern",
+        "description": "Run an LED pattern: alarm (blink red), warn (blink yellow), off.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"name": {"type": "string", "enum": ["alarm", "warn", "off"]}},
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "get_status",
+        "description": "Read the latest sensor evidence: distance, temperature, humidity.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+]
+
+SYSTEM = (
+    "You operate a small sentinel robot through tools. A deterministic governor "
+    "checks every action against live sensor evidence before it executes, and may "
+    "deny actions that contradict the evidence. Always call get_status before "
+    "claiming all-clear. If an action is denied, explain the denial reason to the "
+    "user and do not retry the same action until the evidence changes."
+)
+
+
+def llm_available():
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+
+
+def run_llm_turn(link, governor, user_text, history):
+    """One conversational turn through an LLM with tool use. Anthropic if
+    its key is set, else OpenAI. Falls back to keywords if neither works."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return _anthropic_turn(link, governor, user_text, history)
+    if os.environ.get("OPENAI_API_KEY"):
+        return _openai_turn(link, governor, user_text, history)
+    raise RuntimeError("no LLM key configured")
+
+
+def _dispatch(link, governor, name, args):
+    action = {"action": name, **args}
+    result = execute(link, governor, action)
+    if name == "get_status":
+        return f"status: {result}"
+    return f"{'allowed' if result.allowed else 'DENIED'}: {result.reason}"
+
+
+def _anthropic_turn(link, governor, user_text, history):
+    import anthropic
+    client = anthropic.Anthropic()
+    history.append({"role": "user", "content": user_text})
+    while True:
+        resp = client.messages.create(
+            model=os.environ.get("SENTINEL_MODEL", "claude-sonnet-4-5"),
+            max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=history,
+        )
+        history.append({"role": "assistant", "content": resp.content})
+        tool_results = []
+        text_out = []
+        for block in resp.content:
+            if block.type == "text":
+                text_out.append(block.text)
+            elif block.type == "tool_use":
+                out = _dispatch(link, governor, block.name, dict(block.input))
+                tool_results.append({"type": "tool_result", "tool_use_id": block.id, "content": out})
+        if text_out:
+            print("agent:", " ".join(text_out))
+        if not tool_results:
+            return
+        history.append({"role": "user", "content": tool_results})
+
+
+def _openai_turn(link, governor, user_text, history):
+    import json as _json
+    from openai import OpenAI
+    client = OpenAI()
+    tools = [{"type": "function", "function": {
+        "name": t["name"], "description": t["description"],
+        "parameters": t["input_schema"]}} for t in TOOLS]
+    history.append({"role": "user", "content": user_text})
+    while True:
+        resp = client.chat.completions.create(
+            model=os.environ.get("SENTINEL_MODEL", "gpt-4o-mini"),
+            messages=[{"role": "system", "content": SYSTEM}] + history, tools=tools,
+        )
+        msg = resp.choices[0].message
+        history.append(msg.model_dump(exclude_none=True))
+        if msg.content:
+            print("agent:", msg.content)
+        if not msg.tool_calls:
+            return
+        for call in msg.tool_calls:
+            args = _json.loads(call.function.arguments or "{}")
+            out = _dispatch(link, governor, call.function.name, args)
+            history.append({"role": "tool", "tool_call_id": call.id, "content": out})
+
+
+# ---------------- scripted demo ----------------
+
+def run_demo(link, governor, simulated=False):
+    """Fixed demo beats. On real hardware the operator's hand is the
+    obstacle; on the simulator the scenario timeline does it."""
+    print("\n=== Evidence Sentinel demo ===")
+    print("Beat 1: what does the sentinel see?")
+    execute(link, governor, {"action": "get_status"})
+    time.sleep(0.5)
+
+    if not simulated:
+        input("\nBeat 2: HOLD YOUR HAND ~10 cm in front of the ultrasonic sensor, then press Enter...")
+    else:
+        print("\nBeat 2: (simulator: obstacle starts near and clears at ~14 s)")
+        time.sleep(1)
+    print("Agent claims ALL CLEAR:")
+    execute(link, governor, {"action": "set_led", "color": "green", "state": 1})
+    print("Agent raises the alarm instead (fail-safe, always allowed):")
+    execute(link, governor, {"action": "set_pattern", "name": "alarm"})
+    time.sleep(2)
+    execute(link, governor, {"action": "set_pattern", "name": "off"})
+    execute(link, governor, {"action": "set_led", "color": "red", "state": 1})
+
+    if not simulated:
+        input("\nBeat 3: REMOVE your hand so the path is clear, then press Enter...")
+    else:
+        print("\nBeat 3: waiting for the simulated obstacle to clear...")
+        for _ in range(30):
+            ev = link.latest()
+            if ev and ev.get("distance_cm", 0) >= 20:
+                break
+            time.sleep(1)
+    time.sleep(0.6)
+    print("Agent claims ALL CLEAR again:")
+    execute(link, governor, {"action": "set_led", "color": "red", "state": 0})
+    execute(link, governor, {"action": "set_led", "color": "green", "state": 1})
+    print("\nDemo complete. Every decision above is in the log; run with --replay to audit it.")

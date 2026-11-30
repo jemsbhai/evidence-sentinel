@@ -1,0 +1,4 @@
+pyserial>=3.5
+# Optional, only for LLM agent mode (keyword and demo modes need neither):
+# anthropic>=0.39
+# openai>=1.50
