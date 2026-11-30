@@ -72,3 +72,20 @@ The story is now a triad for "is it safe to go home?": water over the
 street (ultrasonic), heat in a powerless home (DHT11 heat index), and
 air (gas/CO from generators, the third post-storm killer in Florida).
 Soil saturation is the early-warning channel.
+
+## Addendum 2 (16:29): weather API correlation, no servo
+
+7. **Weather correlation**: add bridge/weather.py, a fail-soft feed
+   over api.weather.gov active alerts and Open-Meteo current
+   conditions for the deployment point (25.7607, -80.3695), 5-minute
+   cache, no API keys. Merge the snapshot into every evidence packet
+   as `weather`. Governor: an active NWS alert whose event name
+   contains Flood, Hurricane, Tropical, Storm Surge, or Heat vetoes
+   ALL CLEAR (cite the headline); the ALLOW reason appends the NWS
+   no-alerts agreement when a snapshot is present. Status prints a
+   WEATHER line. If the feed is unreachable, decide on local evidence
+   alone; never block on the network.
+
+8. **No servo**: the venue servo broke. Remove the sweep beat from
+   the demo script; keep the sweep/servo code paths (harmless,
+   unconnected pin), but nothing in the demo may depend on them.
