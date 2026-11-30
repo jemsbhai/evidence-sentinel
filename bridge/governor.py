@@ -34,6 +34,12 @@ SENSOR_MOUNT_CM = 100.0    # ultrasonic height above the street surface
 MAX_WATER_CM = 20.0        # deepest water still called passable
 MAX_HEAT_INDEX_C = 41.0    # NWS "danger" band starts near 40.6 C / 105 F
 
+# Air + ground evidence
+GAS_RISE_COUNTS = 800      # ADC counts above the clean-air rolling minimum
+                           # = gas/smoke event (generator exhaust, CO proxy)
+SOIL_WET_RAW = 1600        # soil probe AO below this = ground saturated
+                           # (these probes read LOW when wet)
+
 
 def heat_index_c(temp_c, humidity):
     """Rothfusz heat index, returned in C. Falls back to temp_c when
@@ -71,6 +77,7 @@ class Verdict:
 class Governor:
     def __init__(self, log_path="decisions.jsonl"):
         self.log_path = log_path
+        self._gas_min = None  # clean-air baseline: rolling minimum of gas_raw
 
     def evaluate(self, action, evidence):
         """Return a Verdict for `action` given the latest `evidence`."""
@@ -109,11 +116,25 @@ class Governor:
             if dist is None or dist < 0:
                 return self._record(action, ev, False,
                                     "range unknown (no echo); cannot certify all-clear")
+            gas = ev.get("gas_raw")
+            if gas is not None:
+                if self._gas_min is None or gas < self._gas_min:
+                    self._gas_min = gas
+                if gas > self._gas_min + GAS_RISE_COUNTS:
+                    return self._record(action, ev, False,
+                                        f"gas/smoke elevated: {gas} counts vs clean-air "
+                                        f"baseline {self._gas_min} (generator exhaust / CO risk)")
             depth = water_depth_cm(dist)
             if depth is not None and depth > MAX_WATER_CM:
                 return self._record(action, ev, False,
                                     f"water {depth:.0f} cm deep over the street "
                                     f"(> {MAX_WATER_CM:.0f} cm passable limit)")
+            soil = ev.get("soil_raw")
+            if (soil is not None and soil < SOIL_WET_RAW
+                    and depth is not None and depth > MAX_WATER_CM / 2):
+                return self._record(action, ev, False,
+                                    f"ground saturated (soil raw {soil}) and water already "
+                                    f"{depth:.0f} cm deep; this street floods fast")
             if dist < MIN_CLEAR_DISTANCE_CM:
                 return self._record(action, ev, False,
                                     f"obstacle at {dist:.1f} cm < {MIN_CLEAR_DISTANCE_CM:.0f} cm minimum")

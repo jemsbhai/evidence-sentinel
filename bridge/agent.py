@@ -38,6 +38,7 @@ def execute(link, governor, action):
               f"water depth={depth and round(depth)} cm, "
               f"temp={ev and ev.get('temp_c')} C, humidity={ev and ev.get('humidity')} %, "
               f"heat index={hi and round(hi)} C, "
+              f"soil raw={ev and ev.get('soil_raw')}, gas raw={ev and ev.get('gas_raw')}, "
               f"age={ev and round(ev.get('_age_s', -1), 2)} s")
         governor.evaluate(action, ev)
         return ev

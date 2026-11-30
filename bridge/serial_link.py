@@ -122,13 +122,17 @@ class SimLink:
         t = time.time() - self._t0
         if 10 <= t < 32:
             distance = 45.0 + 2.0 * math.sin(t * 1.5)   # flooded
+            soil = 1250                                  # saturated ground
         else:
             distance = 85.0 + 3.0 * math.sin(t * 0.7)   # passable
+            soil = 2500                                  # dry ground
         return {
             "type": "telemetry",
             "distance_cm": round(distance, 1),
             "temp_c": round(29.0 + min(t / 60.0, 2.0), 1),
             "humidity": round(68.0 + min(t / 30.0, 10.0), 1),
+            "soil_raw": soil,
+            "gas_raw": int(650 + 40 * math.sin(t * 0.9)),
             "dht_ok": 1,
             "seq": int(t * 2),
             "_age_s": 0.05,

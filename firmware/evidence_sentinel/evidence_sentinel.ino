@@ -1,5 +1,7 @@
 // Evidence Sentinel - ESP32 firmware
-// Sensors: HC-SR04 ultrasonic (range evidence), DHT11/DHT22 (temperature/humidity evidence)
+// Sensors: HC-SR04 ultrasonic (water/range evidence), DHT11/DHT22
+// (temperature/humidity), soil moisture probe (ground saturation),
+// MQ-series analog gas sensor (smoke / combustible gas / CO proxy).
 // Actuators: green / yellow / red LEDs, SG90 servo (pans the ultrasonic), piezo buzzer
 // Link: USB serial, 115200 baud, JSON lines in both directions.
 //
@@ -32,6 +34,8 @@
 #define LED_RED    27
 #define SERVO_PIN  13
 #define BUZZER_PIN 32
+#define SOIL_PIN   34   // soil moisture AO (input-only ADC1 pin)
+#define GAS_PIN    35   // gas sensor AO via 1k/2k divider (input-only ADC1 pin)
 
 // DHT sensor type: 11 or 22. The Inland Super Learning Kit ships a DHT11.
 #define DHT_TYPE 11
@@ -156,6 +160,13 @@ bool jsonGetInt(const String &s, const char *key, long &out) {
   return true;
 }
 
+// ---------- Analog evidence (soil moisture, gas) ----------
+int readAnalogAvg(int pin) {
+  long sum = 0;
+  for (int i = 0; i < 8; i++) { sum += analogRead(pin); delayMicroseconds(200); }
+  return (int)(sum / 8);
+}
+
 // ---------- Telemetry state ----------
 float lastDistance = -1.0f;
 float lastTemp = 0.0f, lastHum = 0.0f;
@@ -173,6 +184,10 @@ void sendTelemetry() {
   Serial.print(lastHum, 1);
   Serial.print(",\"dht_ok\":");
   Serial.print(dhtOk ? 1 : 0);
+  Serial.print(",\"soil_raw\":");
+  Serial.print(readAnalogAvg(SOIL_PIN));
+  Serial.print(",\"gas_raw\":");
+  Serial.print(readAnalogAvg(GAS_PIN));
   Serial.print(",\"servo_angle\":");
   Serial.print(servoAngle);
   Serial.print(",\"seq\":");
