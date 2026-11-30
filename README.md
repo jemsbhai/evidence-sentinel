@@ -8,7 +8,9 @@ the reason, and every decision is written to an auditable log that can be
 replayed.
 
 Built for the IEEE YP Miami x Mel AI & Robotics Hackathon (Nov 30, 2026).
-Software stack generated and extended with Mel, the agentic terminal.
+**Mel is the development core**: the stack is built and extended live in
+a Mel session (see docs/MEL_WORKFLOW.md), and the Mel transcript is part
+of the judged work product.
 
 ## The demo in one paragraph
 

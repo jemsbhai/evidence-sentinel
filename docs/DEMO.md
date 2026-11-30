@@ -8,9 +8,15 @@ runs the identical beats against the software twin.
 
 ## The script
 
+**Setup note for judges:** keep the Mel window visible next to the
+terminal the whole demo. Mel built and extended this stack in the room;
+the session history is part of the exhibit.
+
 **0:00 - The claim.** "This is a sentinel robot with an AI operator. The
 AI can ask for anything. It just cannot *do* anything unless the sensor
-evidence agrees. Evidence, not authority."
+evidence agrees. Evidence, not authority. The whole stack, firmware to
+governor, was built here this afternoon with Mel; that session is on the
+screen."
 
 **0:20 - Beat 1, perception.** Type `status`. The sentinel reports
 distance, temperature, humidity. "The agent sees the world only through
@@ -41,8 +47,8 @@ what governed execution buys you: not a model you trust, a record you
 can check."
 
 **2:50 - Close.** "The pattern is general: an agent proposes, evidence
-disposes, and the log proves it. We built the whole stack, firmware to
-governor, this afternoon with Mel."
+disposes, and the log proves it. Mel wrote the code; the Governor
+decides what the code is allowed to do."
 
 ## If asked hard questions
 
