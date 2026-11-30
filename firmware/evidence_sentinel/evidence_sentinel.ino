@@ -16,7 +16,7 @@
 //   {"cmd":"ping"}                             reply {"type":"pong"}
 //
 // Device -> host:
-//   {"type":"telemetry","distance_cm":12.3,"temp_c":24.5,"humidity":41.0,"dht_ok":1,"servo_angle":90,"seq":17}
+//   {"type":"telemetry","distance_cm":12.3,"temp_c":24.5,"humidity":41.0,"dht_ok":1,"soil_raw":2500,"gas_raw":180,"servo_angle":90,"seq":17}
 //   {"type":"scan","angle":75,"distance_cm":33.0}
 //   {"type":"ack",...} / {"type":"pong"}
 // distance_cm is -1 when the ultrasonic gets no echo (out of range / no target).
@@ -32,6 +32,8 @@
 #define LED_RED    27
 #define SERVO_PIN  13
 #define BUZZER_PIN 32
+#define SOIL_PIN   34   // soil moisture AO (module powered at 3V3)
+#define GAS_PIN    35   // MQ gas AO via 1k/2k divider (module on 5V)
 
 // DHT sensor type: 11 or 22. The Inland Super Learning Kit ships a DHT11.
 #define DHT_TYPE 11
@@ -156,15 +158,25 @@ bool jsonGetInt(const String &s, const char *key, long &out) {
   return true;
 }
 
+// ---------- Analog evidence channels (8-sample average) ----------
+int readAnalogAvg(int pin) {
+  long sum = 0;
+  for (int i = 0; i < 8; i++) sum += analogRead(pin);
+  return (int)(sum / 8);
+}
+
 // ---------- Telemetry state ----------
 float lastDistance = -1.0f;
 float lastTemp = 0.0f, lastHum = 0.0f;
 bool  dhtOk = false;
+int   lastSoil = -1, lastGas = -1;
 unsigned long lastDhtMs = 0, lastTelemetryMs = 0;
 unsigned long seq = 0;
 
 void sendTelemetry() {
   lastDistance = readDistanceCm();
+  lastSoil = readAnalogAvg(SOIL_PIN);
+  lastGas  = readAnalogAvg(GAS_PIN);
   Serial.print("{\"type\":\"telemetry\",\"distance_cm\":");
   Serial.print(lastDistance, 1);
   Serial.print(",\"temp_c\":");
@@ -173,6 +185,10 @@ void sendTelemetry() {
   Serial.print(lastHum, 1);
   Serial.print(",\"dht_ok\":");
   Serial.print(dhtOk ? 1 : 0);
+  Serial.print(",\"soil_raw\":");
+  Serial.print(lastSoil);
+  Serial.print(",\"gas_raw\":");
+  Serial.print(lastGas);
   Serial.print(",\"servo_angle\":");
   Serial.print(servoAngle);
   Serial.print(",\"seq\":");
@@ -250,6 +266,7 @@ void setup() {
   pinMode(LED_RED, OUTPUT);
   pinMode(SERVO_PIN, OUTPUT);
   pinMode(BUZZER_PIN, OUTPUT);
+  analogReadResolution(12);
   setLed(LED_GREEN, 0); setLed(LED_YELLOW, 0); setLed(LED_RED, 0);
   servoSetAngle(90);
   // Power-on self test: chase the LEDs once so wiring faults are visible.

@@ -104,32 +104,60 @@ class SerialLink:
 
 
 class SimLink:
-    """Software twin. Scenario: an obstacle starts close (10 cm) and clears
-    at ~14 s while the room slowly warms, so scripted demos see the DENY
-    path first and the ALLOW path after the obstacle clears."""
+    """Software twin. Storm timeline (from the spec): the gauge board sits
+    ~85 cm away (passable street) except t = 10-32 s, when it reads
+    ~45 cm (about 55 cm of water). Temp ~29-31 C, humidity 68-78%.
+    Soil is dry (~2600) at first; the operator wets it for the saturation
+    beat. Gas sits near a clean-air baseline and spikes when the operator
+    brings a lighter near the sensor."""
 
     is_sim = True
 
     def __init__(self):
-        self._t0 = time.time()
+        self._t0 = time.monotonic()
+        self._demo_time = None
         self._leds = {"green": 0, "yellow": 0, "red": 0}
         self._pattern = "off"
         self._scan = None
         self._scan_at = 0.0
 
+    def set_demo_time(self, seconds):
+        """Keep narration and network latency out of the scripted storm clock."""
+        self._demo_time = seconds
+
+    def _elapsed(self):
+        if self._demo_time is not None:
+            return self._demo_time
+        return time.monotonic() - self._t0
+
+    def _flooded(self, t):
+        return 10.0 <= t <= 32.0
+
     def latest(self):
-        t = time.time() - self._t0
-        # Obstacle: near (10 cm) until ~14 s, far afterwards.
-        if t < 14:
-            distance = 10.0 + 1.5 * math.sin(t * 2.0)
+        t = self._elapsed()
+        # Distance: ~85 cm passable, ~45 cm during the flood window.
+        if self._flooded(t):
+            distance = 45.0 + 2.0 * math.sin(t * 2.0)
         else:
             distance = 85.0 + 5.0 * math.sin(t * 0.7)
+        # Temp ~29-31 C, humidity 68-78%.
+        temp = 30.0 + 1.0 * math.sin(t * 0.3)
+        humidity = 73.0 + 5.0 * math.sin(t * 0.5)
+        # Soil: dry ~2600, wets after ~40 s (operator dip).
+        soil = 2600.0 if t < 40 else 1350.0
+        # Gas: clean-air baseline ~180; spike ~1200 at ~50 s (lighter).
+        gas = 180.0 + 10.0 * math.sin(t * 1.3)
+        if 50 <= t <= 56:
+            gas = 1200.0
         return {
             "type": "telemetry",
             "distance_cm": round(distance, 1),
-            "temp_c": round(24.0 + min(t / 30.0, 3.0), 1),
-            "humidity": 41.0,
+            "temp_c": round(temp, 1),
+            "humidity": round(humidity, 1),
             "dht_ok": 1,
+            "soil_raw": int(soil),
+            "gas_raw": int(gas),
+            "servo_angle": 90,
             "seq": int(t * 2),
             "_age_s": 0.05,
         }
@@ -140,16 +168,16 @@ class SimLink:
         elif obj.get("cmd") == "pattern":
             self._pattern = obj.get("name", "off")
         elif obj.get("cmd") == "sweep":
-            t = time.time() - self._t0
+            t = self._elapsed()
             points = []
             for a in range(15, 166, 15):
-                if t < 14:  # obstacle sits near the center of the arc
-                    d = 12.0 + abs(a - 90) * 0.9
+                if self._flooded(t):  # floodwater sits near the center of the arc
+                    d = 47.0 + abs(a - 90) * 0.2
                 else:
                     d = 85.0 + abs(a - 90) * 0.2
                 points.append({"angle": a, "distance_cm": round(d, 1)})
             self._scan = points
-            self._scan_at = time.time()
+            self._scan_at = t
 
     def latest_scan(self):
         if not self._scan:
@@ -159,7 +187,7 @@ class SimLink:
             "points": list(self._scan),
             "min_distance_cm": min(p["distance_cm"] for p in valid),
             "closest_angle": min(valid, key=lambda p: p["distance_cm"])["angle"],
-            "_age_s": time.time() - self._scan_at,
+            "_age_s": self._elapsed() - self._scan_at,
         }
 
     def close(self):
