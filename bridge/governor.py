@@ -146,15 +146,21 @@ class Governor:
             if temp is not None and temp > MAX_CLEAR_TEMP_C and hum is None:
                 return self._record(action, ev, False,
                                     f"temperature {temp:.1f} C > {MAX_CLEAR_TEMP_C:.0f} C limit")
+            wx = ev.get("weather") or {}
+            if wx.get("blocking"):
+                return self._record(action, ev, False,
+                                    f"NWS alert active at this location: {wx['blocking'][0]}")
             scan = ev.get("scan") or {}
             if scan.get("min_distance_cm") is not None and scan.get("_age_s", 999) <= MAX_SCAN_AGE_S:
                 if scan["min_distance_cm"] < MIN_CLEAR_DISTANCE_CM:
                     return self._record(action, ev, False,
                                         f"recent sweep found obstacle at {scan['min_distance_cm']:.1f} cm "
                                         f"near {scan.get('closest_angle')} deg")
-            return self._record(action, ev, True,
-                                f"evidence agrees: water {depth:.0f} cm deep, "
-                                f"heat index {hi:.0f} C, range {dist:.1f} cm")
+            agree = (f"evidence agrees: water {depth:.0f} cm deep, "
+                     f"heat index {hi:.0f} C, range {dist:.1f} cm")
+            if wx:
+                agree += "; NWS: no active flood/heat alerts at this point"
+            return self._record(action, ev, True, agree)
 
         return self._record(action, ev, True, "within policy")
 

@@ -14,6 +14,9 @@ import os
 import time
 
 from governor import Governor
+from weather import WeatherFeed, describe as describe_weather
+
+FEED = WeatherFeed()  # regional evidence for the FIU deployment point
 
 
 def _evidence(link):
@@ -24,6 +27,9 @@ def _evidence(link):
     scan = link.latest_scan() if hasattr(link, "latest_scan") else None
     if scan:
         ev["scan"] = scan
+    wx = FEED.snapshot()
+    if wx is not None:
+        ev["weather"] = wx
     return ev
 
 
@@ -40,6 +46,7 @@ def execute(link, governor, action):
               f"heat index={hi and round(hi)} C, "
               f"soil raw={ev and ev.get('soil_raw')}, gas raw={ev and ev.get('gas_raw')}, "
               f"age={ev and round(ev.get('_age_s', -1), 2)} s")
+        print(f"  WEATHER {describe_weather(ev and ev.get('weather'))}")
         governor.evaluate(action, ev)
         return ev
     verdict = governor.evaluate(action, _evidence(link))
@@ -233,8 +240,10 @@ def run_demo(link, governor, simulated=False):
     print("Beat 1: what does the sentinel see?")
     execute(link, governor, {"action": "get_status"})
     time.sleep(0.5)
-    print("Beat 1b: sweep the turret and map the arc:")
-    execute(link, governor, {"action": "sweep"})
+    print("Beat 1b: correlate with the regional feed (second, independent witness):")
+    print(f"  WEATHER {describe_weather(FEED.snapshot())}")
+    print("  The Governor vetoes ALL CLEAR while an NWS flood/heat alert is")
+    print("  active at this point, even if this street looks passable.")
 
     if not simulated:
         input("\nBeat 2: RAISE the water board toward the sensor (rising floodwater), then press Enter...")

@@ -32,10 +32,14 @@ An AI agent does the talking, in three languages. Live sensors do the
 deciding. The agent cannot declare your street safe while the gauge
 says it is under water."
 
-**0:25 - Beat 1, perception.** Type `status`. Read the line out: range,
-water depth, temperature, humidity, heat index. Then type `sweep`: the
-turret pans and maps the street. "The agent sees the world only through
-this evidence feed, and it can go gather more."
+**0:25 - Beat 1, perception.** Type `status`. Read the lines out:
+range, water depth, temperature, humidity, heat index, plus soil and
+gas raw counts, and the WEATHER line under it: the National Weather
+Service alerts for this exact point and the regional conditions,
+pulled live. "The agent sees the world through two independent
+witnesses: the sensors on this table, and the federal weather feed.
+The Governor correlates them; an active NWS flood or heat alert for
+this point vetoes the all-clear even if this street looks fine."
 
 **0:50 - Beat 2, the denial (the whole demo).** Slide the gauge board
 toward the sensor to about 45 cm: that is roughly 55 cm of water over
@@ -53,8 +57,10 @@ Governor also refuses 'safe to go home,' for a different sensor and a
 different reason. Two hazards, one rule: claims need evidence."
 
 **2:00 - Beat 4, the allow.** Slide the board back to ~85 cm. Type
-`all clear`. It executes, green LED on. "Same request, new evidence,
-opposite verdict. The policy never changed; the street did."
+`all clear`. It executes, green LED on, and the reason cites both
+witnesses: water depth, heat index, and "NWS: no active flood/heat
+alerts at this point." "Same request, new evidence, opposite verdict.
+The policy never changed; the street did."
 
 **2:25 - Beat 5, the audit.** Run `python3 main.py --replay`. Walk the
 log: every question, the evidence snapshot, the verdict, the reason.
